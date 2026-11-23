@@ -227,18 +227,20 @@ class AnalyticsWorkbench:
         services = [s.service for s in summaries]
         medians = [s.median_latency_ms for s in summaries]
         p95s = [s.p95_latency_ms for s in summaries]
+        p99s = [s.p99_latency_ms for s in summaries]
 
-        fig, ax = plt.subplots(figsize=(8, 4.2), dpi=140)
+        fig, ax = plt.subplots(figsize=(8.6, 4.4), dpi=140)
         try:
             fig.patch.set_facecolor("#0d0f12")
             ax.set_facecolor("#13161b")
 
             x = np.arange(len(services))
-            width = 0.36
-            ax.bar(x - width / 2, medians, width, label="Median (p50) ms", color="#38bdf8")
-            ax.bar(x + width / 2, p95s, width, label="Tail (p95) ms", color="#f59e0b")
+            width = 0.26
+            ax.bar(x - width, medians, width, label="Median (p50) ms", color="#38bdf8")
+            ax.bar(x, p95s, width, label="Tail (p95) ms", color="#f59e0b")
+            ax.bar(x + width, p99s, width, label="Extreme (p99) ms", color="#ef4444")
 
-            ax.set_title("Service Response Latency: Median vs 95th Percentile (ms)", color="#e5e7eb", pad=12)
+            ax.set_title("Service Response Latency: Median vs p95 vs p99 (ms)", color="#e5e7eb", pad=12)
             ax.set_ylabel("Latency (ms)", color="#9ca3af")
             ax.set_xticks(x)
             ax.set_xticklabels(services, color="#e5e7eb")
