@@ -98,3 +98,19 @@ def test_edge_cases_and_cli_execution(
 
     with pytest.raises(ValueError, match="finite numbers"):
         pearson_correlation([1.0, math.nan], [2.0, 3.0])
+
+
+def test_cli_returns_exit_code_2_for_missing_csv_or_invalid_threshold(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([str(tmp_path / "missing.csv")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+    csv_path = tmp_path / "valid.csv"
+    csv_path.write_text(
+        "record_id,service,region,latency_ms,error_rate_pct,requests_per_sec\n"
+        "f1,api,eu,12.0,0.0,10\n",
+        encoding="utf-8",
+    )
+    assert main([str(csv_path), "--z-threshold", "0"]) == 2
+    assert "error:" in capsys.readouterr().err

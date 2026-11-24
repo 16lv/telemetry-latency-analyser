@@ -6,6 +6,7 @@ import json
 import math
 import sqlite3
 import statistics
+import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -282,26 +283,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--z-threshold", type=float, default=2.0, help="Anomaly z-score threshold")
     args = parser.parse_args(argv)
 
-    with AnalyticsWorkbench(":memory:") as wb:
-        counts = wb.ingest_csv(args.csv_path)
-        summaries = wb.summarize_by_service()
-        anomalies = {
-            s.service: wb.detect_latency_anomalies(s.service, z_threshold=args.z_threshold)
-            for s in summaries
-        }
-        if args.chart is not None and summaries:
-            wb.export_latency_chart(args.chart)
-        print(
-            json.dumps(
-                {
-                    "ingestion": counts,
-                    "services": [asdict(s) for s in summaries],
-                    "anomalies": anomalies,
-                },
-                indent=2,
+    try:
+        if not math.isfinite(args.z_threshold) or args.z_threshold <= 0.0:
+            raise ValueError("z_threshold must be a positive finite number")
+
+        with AnalyticsWorkbench(":memory:") as wb:
+            counts = wb.ingest_csv(args.csv_path)
+            summaries = wb.summarize_by_service()
+            anomalies = {
+                s.service: wb.detect_latency_anomalies(s.service, z_threshold=args.z_threshold)
+                for s in summaries
+            }
+            if args.chart is not None and summaries:
+                wb.export_latency_chart(args.chart)
+            print(
+                json.dumps(
+                    {
+                        "ingestion": counts,
+                        "services": [asdict(s) for s in summaries],
+                        "anomalies": anomalies,
+                    },
+                    indent=2,
+                )
             )
-        )
-    return 0
+        return 0
+    except (FileNotFoundError, ValueError, sqlite3.Error, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
