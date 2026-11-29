@@ -114,3 +114,23 @@ def test_cli_returns_exit_code_2_for_missing_csv_or_invalid_threshold(
     )
     assert main([str(csv_path), "--z-threshold", "0"]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_region_statistics_rollup_aggregates_throughput_and_tail_latency(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = tmp_path / "regions.csv"
+    csv_path.write_text(
+        "record_id,service,region,latency_ms,error_rate_pct,requests_per_sec\n"
+        "r1,api,eu-west-1,10.0,0.0,300\n"
+        "r2,worker,eu-west-1,50.0,1.0,200\n"
+        "r3,api,us-east-1,90.0,0.5,400\n",
+        encoding="utf-8",
+    )
+
+    assert main([str(csv_path)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    regions = {r["region"]: r for r in payload["regions"]}
+    assert regions["eu-west-1"]["service_count"] == 2
+    assert regions["eu-west-1"]["total_requests_per_sec"] == 500
+    assert regions["us-east-1"]["mean_latency_ms"] == 90.0

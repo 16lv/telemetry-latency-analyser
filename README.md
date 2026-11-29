@@ -9,7 +9,7 @@ Telemetry ingestion, anomaly detection, and SLA chart pipeline built with **Pyth
 ## Features
 
 - **Strict CSV ingestion**: Validates required columns up front and rejects negative latencies, non-finite values, or out-of-range error percentages cleanly.
-- **Per-service latency distribution**: Computes sample counts, mean, median (`p50`), tail (`p95`, `p99`), population standard deviation, error rates, and total throughput.
+- **Per-service & regional rollups**: Computes sample counts, mean, median (`p50`), tail (`p95`, `p99`), population standard deviation, error rates, and total throughput across services (`summarize_by_service`) and regions (`summarize_by_region`).
 - **Zero-variance-safe anomaly detection**: Computes Z-score outliers safely without dividing by zero when latency samples are uniform.
 - **Headless chart export & CLI**: Writes SVG/PNG bar charts comparing `p50`, `p95`, and `p99` latencies via Matplotlib `Agg` backend and ships an installable `telemetry-analyser` CLI entrypoint.
 

@@ -43,6 +43,17 @@ class ServiceStatistics:
     total_requests_per_sec: int
 
 
+@dataclass(frozen=True)
+class RegionStatistics:
+    region: str
+    sample_count: int
+    service_count: int
+    mean_latency_ms: float
+    p95_latency_ms: float
+    mean_error_rate_pct: float
+    total_requests_per_sec: int
+
+
 class AnalyticsWorkbench:
     def __init__(self, db_path: str | Path = ":memory:") -> None:
         self._conn = sqlite3.connect(str(db_path))
@@ -175,6 +186,28 @@ class AnalyticsWorkbench:
             )
         return results
 
+    def summarize_by_region(self) -> list[RegionStatistics]:
+        df = self.to_dataframe()
+        if df.empty:
+            return []
+
+        results: list[RegionStatistics] = []
+        for reg, group in df.groupby("region", sort=True):
+            lat = group["latency_ms"].to_numpy(dtype=float)
+            err = group["error_rate_pct"].to_numpy(dtype=float)
+            results.append(
+                RegionStatistics(
+                    region=str(reg),
+                    sample_count=len(lat),
+                    service_count=int(group["service"].nunique()),
+                    mean_latency_ms=round(float(np.mean(lat)), 2),
+                    p95_latency_ms=round(float(np.percentile(lat, 95)), 2),
+                    mean_error_rate_pct=round(float(np.mean(err)), 3),
+                    total_requests_per_sec=int(group["requests_per_sec"].sum()),
+                )
+            )
+        return results
+
     def detect_latency_anomalies(
         self,
         service: str,
@@ -290,6 +323,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         with AnalyticsWorkbench(":memory:") as wb:
             counts = wb.ingest_csv(args.csv_path)
             summaries = wb.summarize_by_service()
+            regions = wb.summarize_by_region()
             anomalies = {
                 s.service: wb.detect_latency_anomalies(s.service, z_threshold=args.z_threshold)
                 for s in summaries
@@ -301,6 +335,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     {
                         "ingestion": counts,
                         "services": [asdict(s) for s in summaries],
+                        "regions": [asdict(r) for r in regions],
                         "anomalies": anomalies,
                     },
                     indent=2,
