@@ -159,8 +159,10 @@ class AnalyticsWorkbench:
             self._conn,
         )
 
-    def summarize_by_service(self) -> list[ServiceStatistics]:
-        df = self.to_dataframe()
+    def summarize_by_service(
+        self, _df: pd.DataFrame | None = None
+    ) -> list[ServiceStatistics]:
+        df = _df if _df is not None else self.to_dataframe()
         if df.empty:
             return []
 
@@ -186,8 +188,10 @@ class AnalyticsWorkbench:
             )
         return results
 
-    def summarize_by_region(self) -> list[RegionStatistics]:
-        df = self.to_dataframe()
+    def summarize_by_region(
+        self, _df: pd.DataFrame | None = None
+    ) -> list[RegionStatistics]:
+        df = _df if _df is not None else self.to_dataframe()
         if df.empty:
             return []
 
@@ -208,13 +212,21 @@ class AnalyticsWorkbench:
             )
         return results
 
+    def summarize_all(self) -> dict[str, Any]:
+        """Compute service and regional statistics from a single table read."""
+        df = self.to_dataframe()
+        return {
+            "services": self.summarize_by_service(_df=df),
+            "regions": self.summarize_by_region(_df=df),
+        }
+
     def detect_latency_anomalies(
         self,
         service: str,
         z_threshold: float = 2.0,
     ) -> list[dict[str, Any]]:
-        if z_threshold <= 0.0:
-            raise ValueError("z_threshold must be positive")
+        if not math.isfinite(z_threshold) or z_threshold <= 0.0:
+            raise ValueError("z_threshold must be positive and finite")
         rows = self._conn.execute(
             """
             SELECT record_id, region, latency_ms
@@ -322,8 +334,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         with AnalyticsWorkbench(":memory:") as wb:
             counts = wb.ingest_csv(args.csv_path)
-            summaries = wb.summarize_by_service()
-            regions = wb.summarize_by_region()
+            rollups = wb.summarize_all()
+            summaries = rollups["services"]
+            regions = rollups["regions"]
             anomalies = {
                 s.service: wb.detect_latency_anomalies(s.service, z_threshold=args.z_threshold)
                 for s in summaries

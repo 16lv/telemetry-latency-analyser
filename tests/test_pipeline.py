@@ -134,3 +134,23 @@ def test_region_statistics_rollup_aggregates_throughput_and_tail_latency(
     assert regions["eu-west-1"]["service_count"] == 2
     assert regions["eu-west-1"]["total_requests_per_sec"] == 500
     assert regions["us-east-1"]["mean_latency_ms"] == 90.0
+
+
+def test_detect_anomalies_rejects_nan_and_summarize_all_uses_single_read(
+    tmp_path: Path,
+) -> None:
+    csv_path = tmp_path / "rollup.csv"
+    csv_path.write_text(
+        "record_id,service,region,latency_ms,error_rate_pct,requests_per_sec\n"
+        "s1,edge,eu-west-2,15.0,0.2,100\n"
+        "s2,edge,eu-west-2,25.0,0.4,150\n",
+        encoding="utf-8",
+    )
+    with AnalyticsWorkbench(":memory:") as wb:
+        wb.ingest_csv(csv_path)
+        combined = wb.summarize_all()
+        assert len(combined["services"]) == 1
+        assert len(combined["regions"]) == 1
+        assert combined["services"][0].sample_count == 2
+        with pytest.raises(ValueError, match="positive and finite"):
+            wb.detect_latency_anomalies("edge", z_threshold=float("nan"))
